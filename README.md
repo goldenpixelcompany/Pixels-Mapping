@@ -257,5 +257,5 @@ Le script utilise :
 
 ## Auteur
 
-Golden Pixel Company
+Lorris Sahli & Hugo Bijaoui
 
