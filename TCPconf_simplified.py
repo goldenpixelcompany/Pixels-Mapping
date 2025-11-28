@@ -4,7 +4,7 @@ import time
 # Constants
 IDMessage = b'METAPIXEL'  # Identification message expected from MetaPixel
 confMessage = b'CONF'     # Message sent to MetaPixel to indicate configuration mode
-NUMPIX = 125               # Number of pixels
+NUMPIX = 125              # Nombre de pixels en tout.
 PORT = 441              # TCP port for MetaPixel communication
 MSGWAITTIME = 2           # Message wait timeout
 # Scan tuning
@@ -51,7 +51,7 @@ def parse_int(value, default):
     except Exception:
         return default
 
-def scanIPs(subnet_base='192.168.10', min_ip=1, max_ip=254):
+def scanIPs(subnet_base='192.168.10', min_ip=1, max_ip=254): #fonction qui scanne les IP disponibles dans le réseau
     """Scan a configurable IP range to find MetaPixel devices in configuration mode.
 
     - subnet_base: e.g., '192.168.10'
@@ -146,7 +146,7 @@ def scanIPs(subnet_base='192.168.10', min_ip=1, max_ip=254):
         print("Aucun métapixel trouvé sur le réseau.")
     return found
 
-def scan(args):
+def scan(args): #fonction qui scanne les IP disponibles dans le réseau
     """CLI wrapper: scan [subnet_base] [min_ip] [max_ip]
     Defaults: subnet_base=192.168.10, min_ip=1, max_ip=254
     """
@@ -158,7 +158,7 @@ def scan(args):
         min_ip, max_ip = max_ip, min_ip
     IPsDisponibles = scanIPs(subnet, min_ip, max_ip)
 
-def activer(a):
+def activer(a): #fonction qui active les MetaPixels sur le réseau (à utiliser avant de scanner les IPs)
     """Broadcast UDP packets to activate MetaPixel devices"""
     global NUMPIX
     
@@ -190,7 +190,7 @@ def activer(a):
     print("Attendez 2 secondes avant de tenter une connexion TCP...")
     UDPserver.close()
 
-def test(args):
+def test(args): #fonction qui teste l'ordre des pixels un par un. (à utiliser après avoir configuré les pixels)
     """Test command: send broadcast UDP to light up pixels in range x to y in red.
     Usage: test <start_pixel> <end_pixel>
     Example: test 0 23
@@ -285,7 +285,7 @@ def sendConnexionSocket(msg):
         connexionIP = ''
         connexionSocket.close()
 
-def confDevice(dIP):
+def confDevice(dIP): #fonction qui se connecte à un MetaPixel via TCP
     """Connect to MetaPixel device via TCP"""
     global connexion, connexionIP, connexionSocket
     
@@ -337,7 +337,7 @@ def confDevice(dIP):
         connexion = False
         connexionSocket.close()
 
-def blink(pixel_num):
+def blink(pixel_num): #fonction qui fait clignoter un pixel spécifique pour l'identification
     """Make a specific pixel blink for identification"""
     global connexionSocket, connexion
     
@@ -361,7 +361,7 @@ def blink(pixel_num):
     except Exception as e:
         print(f"Erreur lors du clignotement: {e}")
 
-def validate_framerate(framerate_str):
+def validate_framerate(framerate_str): #fonction de sécuritéqui valide le format du framerate
     """Validate framerate input format: must be '1/x' where x is an integer between 2 and 240.
     
     Returns:
@@ -389,7 +389,7 @@ def validate_framerate(framerate_str):
     
     return True, None
 
-def validate_gamma(gamma_str):
+def validate_gamma(gamma_str): #fonction de sécurité qui valide le format du gamma
     """Validate gamma input: must be a float between 0.1 and 3.0.
     
     Returns:
@@ -409,7 +409,7 @@ def validate_gamma(gamma_str):
     
     return True, None
 
-def validate_luminosity(min_str, max_str):
+def validate_luminosity(min_str, max_str): #fonction de sécurité qui valide le format de la luminosité
     """Validate luminosity input: must be two integers between 0 and 254, with min <= max.
     
     Returns:
@@ -450,7 +450,7 @@ def setl (a) : #Vérifier que min != et < à  max!!!
     confMessage += "\n"
     sendConnexionSocket(confMessage)
 
-def setf(a) :
+def setf(a) : #fonction qui configure le framerate
     # Validate framerate input
     framerate_str = str(a[0]) if a else ""
     is_valid, error_msg = validate_framerate(framerate_str)
@@ -465,7 +465,7 @@ def setf(a) :
         confMessage += str(a[0])
     sendConnexionSocket(confMessage)
 
-def setg(a) :
+def setg(a) : #fonction qui configure le gamma
     # Validate gamma input
     if len(a) < 1:
         print("Usage: setg <gamma>")
@@ -480,7 +480,8 @@ def setg(a) :
     confMessage += "\n"
     sendConnexionSocket(confMessage)
 
-def batch(args):
+def batch(args): #fonction qui configure automatiquement un des paramètres (f,l,g) pour tous les MetaPixels scannés.
+    #Attention : cette fonction ne fonctionne qu'après avoir scanné les métapixels sur le réseau.
     """Batch apply setf, setl, and/or setg for all scanned IPs.
        Usage:
            batch setf <frametime> setl <min> <max> setg <gamma>
@@ -562,14 +563,14 @@ def batch(args):
                 call_idx += 1
                 if opname == 'setf':
                     setf([params[0]])
-                    time.sleep(0.5)
+                    time.sleep(0.5) #attente de 0.5 secondes avant de passer à la prochaine opération.
                 elif opname == 'setl':
                     setl([params[0], params[1]])
                     time.sleep(0.5)
                 elif opname == 'setg':
                     setg([params[0]])
                     time.sleep(0.5)
-            time.sleep(1)
+            time.sleep(1) #attente de 1 seconde avant de sauvegarder et fermer la connexion.
             print("  Sauvegarde et fermeture ...")
             saveExit([])
             print(f"  ✔ Configuration terminée pour {ip}")
@@ -607,7 +608,8 @@ def batch(args):
         for ip in failed:
             print(f"  - {ip}")
 
-def mapall(args):
+def mapall(args): #fonction allume tous les pixels un par un pour tous les MetaPixels scannés. évite de se connecter à chaque metapixel pour le mapper.
+    #Attention : cette fonction ne fonctionne qu'après avoir scanné les métapixels sur le réseau.
     """Automatically map all pixels for all scanned boards.
     For each board, blinks each pixel (0, 1, 2) and asks user for coordinate input.
     User can enter an integer (0-125) or 'p' to skip (sets coordinate to 0).
@@ -673,7 +675,7 @@ def mapall(args):
                         if user_input.lower() == 'b':
                             print(f"    Clignotement du pixel {pixel_id}...")
                             blink([str(pixel_id)])
-                            time.sleep(0.5)
+                            time.sleep(0.5) 
                             continue  # Redemander l'input
                         
                         # Check if user wants to skip
@@ -702,7 +704,7 @@ def mapall(args):
                 # Send configuration command
                 confMessage = f'c {pixel_id} {coordinate}'
                 sendConnexionSocket(confMessage)
-                time.sleep(0.5)
+                time.sleep(0.5) #attente de 0.5 secondes avant de passer à la prochaine opération.
                 
                 mapping_results[ip][pixel_id] = coordinate
                 
@@ -716,7 +718,7 @@ def mapall(args):
             # Save and exit
             print(f"  Sauvegarde de la configuration pour {ip}...")
             saveExit([])
-            time.sleep(1)
+            time.sleep(1) #attente de 1 seconde avant de passer au métapixel suivant.
             print(f"  ✔ Configuration sauvegardée pour {ip}")
             successful_boards.append(ip)
             
@@ -758,7 +760,7 @@ def mapall(args):
     
     print(f"{'='*60}\n")
 
-def setc(pixel_num): 
+def setc(pixel_num): #fonction qui configure la coordonnée pour un pixel spécifique dans un MetaPixel scanné.
     """Configure pixel - step 1: select pixel to configure"""
     global pixel_config
     
@@ -807,7 +809,7 @@ def print_config():
         print("Aucune configuration")
     print("-----------------------------\n")
 
-def lsd(args):
+def lsd(args): #fonction qui affiche la configuration du MetaPixel connecté.
     """List configuration of connected MetaPixel device"""
     global connexionSocket, connexion
     
@@ -872,7 +874,8 @@ def lsd(args):
     except Exception as e:
         print(f"Erreur lors de la récupération de la configuration: {e}")
 
-def saveExit(a):
+def saveExit(a): #fonction qui sauvegarde la configuration et ferme la connexion.
+    #Attention : Il faut bien penser à sauvegarder et quitter après chaque opération pour éviter de faire crash le métapixel.
     """Save configuration and exit"""
     global connexionIP, connexion, connexionSocket
     
@@ -888,7 +891,7 @@ def saveExit(a):
     connexion = False
     connexionSocket.close()
 
-def help_command(a):
+def help_command(a): #fonction qui affiche les commandes disponibles.
     """Display help information"""
     print("""
 Commandes disponibles:
@@ -909,7 +912,7 @@ Commandes disponibles:
   quit                      - Quitte le programme
 """)
 
-def quit_program(a):
+def quit_program(a): #fonction qui quitte le programme.
     """Quit the program"""
     global running
     running = False
